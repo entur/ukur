@@ -36,7 +36,7 @@
         <docker.maven.plugin.version>0.21.0</docker.maven.plugin.version>
         <spring-boot.version>4.2.0</spring-boot.version>
         <metrics-version>4.2.40</metrics-version>
-        <camel.version>4.23.0</camel.version>
+        <camel.version>4.24.0</camel.version>
         <hazelcast.version>5.7.0</hazelcast.version>
         <entur.helpers.version>7.4.0</entur.helpers.version>
     </properties>
