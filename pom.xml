@@ -36,9 +36,9 @@
         <docker.maven.plugin.version>0.21.0</docker.maven.plugin.version>
         <spring-boot.version>4.2.0</spring-boot.version>
         <metrics-version>4.2.40</metrics-version>
-        <camel.version>4.23.0</camel.version>
+        <camel.version>4.24.0</camel.version>
         <hazelcast.version>5.7.0</hazelcast.version>
-        <entur.helpers.version>7.4.0</entur.helpers.version>
+        <entur.helpers.version>7.5.0</entur.helpers.version>
     </properties>
 
     <licenses>
@@ -266,13 +266,13 @@
         <dependency>
             <groupId>com.google.cloud</groupId>
             <artifactId>google-cloud-pubsub</artifactId>
-            <version>1.161.0</version>
+            <version>1.162.0</version>
         </dependency>
 
         <dependency>
             <groupId>com.google.cloud</groupId>
             <artifactId>google-cloud-datastore</artifactId>
-            <version>3.11.0</version>
+            <version>3.12.0</version>
 <!--            <version>2.31.2</version>-->
             <exclusions>
                 <exclusion>
