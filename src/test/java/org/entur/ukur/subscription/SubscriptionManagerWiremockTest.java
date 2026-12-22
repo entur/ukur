@@ -435,6 +435,23 @@ public class SubscriptionManagerWiremockTest extends DatastoreTest {
         expectReceived(0, s3RequestPattern);
     }
 
+    /**
+     * The check only runs on the leader node, so a node that regains the leadership can have a long gap between its checks.
+     */
+    @Test
+    public void testTerminationAfterLongGapBetweenChecks() throws Exception {
+        ZonedDateTime start = ZonedDateTime.now();
+        createStubAndSiriSubscription("s1", null, start.plusHours(1));
+        subscriptionManager.handleHeartbeatAndTermination(start);
+        assertEquals(1, subscriptionManager.listAll().size());
+
+        subscriptionManager.handleHeartbeatAndTermination(start.plusHours(4));
+
+        waitNoActivePushThreads();
+        waitAndVerifyNotificationsInOrder(postRequestedFor(urlEqualTo("/heartbeat/s1")), SubscriptionTerminatedNotificationStructure.class);
+        assertEquals(0, subscriptionManager.listAll().size());
+    }
+
     private void waitNoActivePushThreads() {
         long start = System.currentTimeMillis();
         while (subscriptionManager.getActivePushThreads() > 0) {
