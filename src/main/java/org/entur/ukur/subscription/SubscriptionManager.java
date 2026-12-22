@@ -81,7 +81,6 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadPoolExecutor;
-import java.util.stream.Collectors;
 
 import static org.entur.ukur.service.MetricsService.GAUGE_PUSH_QUEUE;
 import static org.entur.ukur.subscription.SiriXMLSubscriptionHandler.SIRI_VERSION;
@@ -511,11 +510,8 @@ public class SubscriptionManager {
         logger.info("Removes subscription with id {}", subscriptionId);
         removeSubscription(subscriptionId);
         subscriptionNextHeartbeat.remove(subscriptionId);
-
-        List<MessageIdentifierKey> messageKeysForSubscription = lastMessageChecksum.keySet().stream().filter(key -> key.subscriptionId.equals(subscriptionId)).collect(Collectors.toList());
-        for (MessageIdentifierKey keyToRemove : messageKeysForSubscription) {
-            lastMessageChecksum.remove(keyToRemove);
-        }
+        // The checksums in lastMessageChecksum are left to expire: finding them means reading every key in the cluster,
+        // which exhausts the heap when many subscriptions are removed at once. Ids are not reused, so they do no harm.
     }
 
     private Set<String> getAllStops(Subscription subscription) {

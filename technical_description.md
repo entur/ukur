@@ -33,8 +33,9 @@ built and deployed to Google Cloud by GitHub Actions using the Helm chart in `he
 JVM flags are passed via `JDK_JAVA_OPTIONS` in the Helm chart. Ukur runs with two pods in dev and tst and four in prd.
 
 There are liveness and readiness probes set up to the corresponding endpoints in camel (internal/health/live and 
-internal/health/ready). P.t. the liveness probe simply responds 200 without any further checking, the readiness probe 
-responds 200 as soon as stopplaces has been retrieved from Tiamat once.
+internal/health/ready). The liveness probe responds 200 as long as Hazelcast is running on the node, since
+Hazelcast does not recover after a shutdown and the pod must be restarted. The readiness probe responds 200 when stopplaces has
+been retrieved from Tiamat once and the node can use Hazelcast. The JVM also exits on OutOfMemoryError, so that the pod is restarted.
 
 Also the api gateway is set up to route external calls to the external context, so that internal urls like health-checks
 and subscription-sync paths are inaccessible from the outside. 

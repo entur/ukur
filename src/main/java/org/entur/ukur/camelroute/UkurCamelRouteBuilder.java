@@ -35,6 +35,7 @@ import org.entur.avro.realtime.siri.converter.avro2jaxb.Avro2JaxbConverter;
 import org.entur.avro.realtime.siri.helper.JsonReader;
 import org.entur.ukur.camelroute.policy.InterruptibleHazelcastRoutePolicy;
 import org.entur.ukur.camelroute.status.RouteStatus;
+import org.entur.ukur.service.ExtendedHazelcastService;
 import org.entur.ukur.service.MetricsService;
 import org.entur.ukur.service.PrometheusMetricsService;
 import org.entur.ukur.setup.UkurConfiguration;
@@ -92,6 +93,7 @@ public class UkurCamelRouteBuilder extends RouteBuilder {
     private final Namespaces siriNamespace = new Namespaces("s", "http://www.siri.org.uk/siri");
     private final KryoSerializer kryoSerializer = new KryoSerializer();
     private final Map<String, String> healthCheckMap;
+    private final ExtendedHazelcastService hazelcastService;
 
     @Autowired
     public UkurCamelRouteBuilder(UkurConfiguration config,
@@ -99,7 +101,8 @@ public class UkurCamelRouteBuilder extends RouteBuilder {
                                  SXSubscriptionProcessor SXSubscriptionProcessor,
                                  StopPlaceQuaysProcessor stopPlaceQuaysProcessor,
                                  MetricsService metricsService, PrometheusMetricsService prometheusMeterRegistry,
-                                 @Qualifier("healthCheckMap") Map<String, String> healthCheckMap) {
+                                 @Qualifier("healthCheckMap") Map<String, String> healthCheckMap,
+                                 ExtendedHazelcastService hazelcastService) {
         this.config = config;
         this.ETSubscriptionProcessor = ETSubscriptionProcessor;
         this.SXSubscriptionProcessor = SXSubscriptionProcessor;
@@ -107,6 +110,7 @@ public class UkurCamelRouteBuilder extends RouteBuilder {
         this.metricsService = metricsService;
         this.prometheusMeterRegistry = prometheusMeterRegistry;
         this.healthCheckMap = healthCheckMap;
+        this.hazelcastService = hazelcastService;
         nodeStarted = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
         siriNamespace.add("ns2", "http://www.ifopt.org.uk/acsb");
     }
@@ -258,7 +262,7 @@ public class UkurCamelRouteBuilder extends RouteBuilder {
                 .get("/subscriptions/find-duplicates").to("bean:subscriptionManager?method=findDuplicates")
                 .get("/subscriptions/delete-duplicates").to("bean:subscriptionManager?method=deleteDuplicates")
                 .get("/routes").to("direct:routeStatus")
-                .get("/live").to("direct:OK")
+                .get("/live").to("direct:live")
                 .get("/ready").to("direct:ready")
                 .get("/scrape").to("direct:scrape");
 
@@ -292,6 +296,18 @@ public class UkurCamelRouteBuilder extends RouteBuilder {
                     .otherwise()
                         .setBody(simple("OK"))
                         .setHeader(Exchange.HTTP_RESPONSE_CODE, constant("200"))
+                .end();
+
+        // Hazelcast does not recover after it has shut down (e.g. after an OutOfMemoryError), so the pod must be restarted.
+        from("direct:live")
+                .routeId("Liveness checker")
+                .choice()
+                    .when(exchange -> !hazelcastService.isRunning())
+                        .log(LoggingLevel.ERROR, "not live (Hazelcast is shut down)")
+                        .setBody(simple("Hazelcast is shut down"))
+                        .setHeader(Exchange.HTTP_RESPONSE_CODE, constant("500"))
+                    .otherwise()
+                        .to("direct:OK")
                 .end();
 
         from("direct:OK")

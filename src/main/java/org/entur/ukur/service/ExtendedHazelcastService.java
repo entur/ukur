@@ -17,6 +17,7 @@ package org.entur.ukur.service;
 
 import com.hazelcast.cluster.Cluster;
 import com.hazelcast.cluster.Member;
+import com.hazelcast.config.MapConfig;
 import com.hazelcast.core.HazelcastInstance;
 import com.hazelcast.map.IMap;
 import com.hazelcast.topic.ITopic;
@@ -30,6 +31,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -43,6 +45,8 @@ import static com.hazelcast.core.LifecycleEvent.LifecycleState.SHUTTING_DOWN;
 public class ExtendedHazelcastService extends HazelCastService {
 
     private static final String NODE_NAME_SETTER_LOCK = "nodeNameSetter";
+    private static final String MESSAGE_CHECKSUM_MAP = "ukur.messageChecksum";
+    private static final Duration MESSAGE_CHECKSUM_TTL = Duration.ofHours(24);
     static final String NODENUMBER_PREFIX = "nodenumber.";
     private Logger logger = LoggerFactory.getLogger(this.getClass());
 
@@ -52,6 +56,23 @@ public class ExtendedHazelcastService extends HazelCastService {
 
     public HazelcastInstance getHazelcastInstance() {
         return hazelcast;
+    }
+
+    /**
+     * Only checks the local lifecycle state. Unlike a map operation this never waits for other cluster members.
+     */
+    public boolean isRunning() {
+        return hazelcast.getLifecycleService().isRunning();
+    }
+
+    @Override
+    public List<MapConfig> getAdditionalMapConfigurations() {
+        // A separate map config does not inherit from the default config, so the backup settings that
+        // HazelCastService uses for the default config are repeated here.
+        return List.of(new MapConfig(MESSAGE_CHECKSUM_MAP)
+                .setTimeToLiveSeconds((int) MESSAGE_CHECKSUM_TTL.toSeconds())
+                .setBackupCount(2)
+                .setReadBackupData(true));
     }
 
     @Bean
@@ -65,7 +86,7 @@ public class ExtendedHazelcastService extends HazelCastService {
 
     @Bean
     public IMap<MessageIdentifierKey, String> lastMessageChecksum() {
-        return hazelcast.getMap("ukur.messageChecksum");
+        return hazelcast.getMap(MESSAGE_CHECKSUM_MAP);
     }
 
     @Bean

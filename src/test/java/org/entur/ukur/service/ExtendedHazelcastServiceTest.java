@@ -15,11 +15,16 @@
 
 package org.entur.ukur.service;
 
+import com.hazelcast.config.MapConfig;
+import com.hazelcast.map.IMap;
 import org.entur.ukur.setup.UkurConfiguration;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 public class ExtendedHazelcastServiceTest {
@@ -39,6 +44,39 @@ public class ExtendedHazelcastServiceTest {
 
         assertNull(service.sharedProperties().get(ExtendedHazelcastService.NODENUMBER_PREFIX+"somenode"));
         assertNull(service.sharedProperties().get(ExtendedHazelcastService.NODENUMBER_PREFIX+"someothernode"));
+    }
+
+    @Test
+    public void messageChecksumsExpireAfter24Hours() {
+        ExtendedHazelcastService service = createService();
+        try {
+            IMap<String, String> checksums = service.getHazelcastInstance().getMap("ukur.messageChecksum");
+            checksums.put("key", "checksum");
+
+            assertEquals(Duration.ofHours(24).toMillis(), checksums.getEntryView("key").getTtl());
+        } finally {
+            service.shutdown();
+        }
+    }
+
+    @Test
+    public void messageChecksumsKeepTheBackupSettingsOfTheOtherMaps() {
+        ExtendedHazelcastService service = createService();
+        try {
+            MapConfig config = service.getHazelcastInstance().getConfig().findMapConfig("ukur.messageChecksum");
+
+            assertEquals(2, config.getBackupCount());
+            assertTrue(config.isReadBackupData());
+        } finally {
+            service.shutdown();
+        }
+    }
+
+    private ExtendedHazelcastService createService() {
+        UkurConfiguration cfg = mock(UkurConfiguration.class);
+        ExtendedHazelcastService service = new ExtendedHazelcastService(new ExtendedKubernetesService(cfg), cfg);
+        service.init();
+        return service;
     }
 
 }
