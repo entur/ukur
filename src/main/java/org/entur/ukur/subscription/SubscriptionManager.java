@@ -101,7 +101,6 @@ public class SubscriptionManager {
     private ThreadPoolExecutor pushExecutor = (ThreadPoolExecutor) Executors.newFixedThreadPool(100);
     private Map<String, Long> subscriptionNextHeartbeat;
     private Map<MessageIdentifierKey, String> lastMessageChecksum;
-    private ZonedDateTime nextTerminatedCheck = null;
 
     HttpClient httpClient = HttpClient.newBuilder()
             .version(HttpClient.Version.HTTP_1_1)
@@ -403,20 +402,16 @@ public class SubscriptionManager {
         Collection<Subscription> subscriptions = new HashSet<>(dataStorageService.getSubscriptions());
         logger.info("Fetching subscriptions from datastore, size: " + subscriptions.size() + " took " + (System.currentTimeMillis() - epochNow) + "ms");
 
-        //check for terminated subscriptions only every 3 hour (node local timestamp as there is no harm if we check more frequent)
-        if (nextTerminatedCheck == null || nextTerminatedCheck.isAfter(now)) {
-            nextTerminatedCheck = now.plusHours(3);
-            for (Iterator<Subscription> iterator = subscriptions.iterator(); iterator.hasNext(); ) {
-                Subscription subscription = iterator.next();
-                if (subscription.getInitialTerminationTime() != null && now.isAfter(subscription.getInitialTerminationTime())) {
-                    logger.info("Removes subscription with InitialTerminationTime in the past - subscription id={}, name={}", subscription.getId(), subscription.getName());
-                    if (prometheusMetricsService != null) {
-                        prometheusMetricsService.registerRemovedSubscription(subscription.getPushHost(), 1);
-                    }
-                    pushNotification(subscription, NotificationTypeEnum.subscriptionTerminated);
-                    remove(subscription.getId());
-                    iterator.remove(); //to prevent from also sending heartbeat
+        for (Iterator<Subscription> iterator = subscriptions.iterator(); iterator.hasNext(); ) {
+            Subscription subscription = iterator.next();
+            if (subscription.getInitialTerminationTime() != null && now.isAfter(subscription.getInitialTerminationTime())) {
+                logger.info("Removes subscription with InitialTerminationTime in the past - subscription id={}, name={}", subscription.getId(), subscription.getName());
+                if (prometheusMetricsService != null) {
+                    prometheusMetricsService.registerRemovedSubscription(subscription.getPushHost(), 1);
                 }
+                pushNotification(subscription, NotificationTypeEnum.subscriptionTerminated);
+                remove(subscription.getId());
+                iterator.remove(); //to prevent from also sending heartbeat
             }
         }
 
