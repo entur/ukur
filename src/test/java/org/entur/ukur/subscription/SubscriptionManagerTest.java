@@ -24,13 +24,16 @@ import org.junit.jupiter.api.Test;
 import jakarta.xml.bind.JAXBException;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 import static org.entur.ukur.subscription.SubscriptionTypeEnum.ET;
 import static org.hamcrest.CoreMatchers.hasItem;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 public class SubscriptionManagerTest {
@@ -59,5 +62,34 @@ public class SubscriptionManagerTest {
         assertThat(subscriptionsForQuay, hasItem(s1));
         assertThat(subscriptionsForQuay, hasItem(s2));
 
+    }
+
+    /**
+     * The checksum map is shared by the whole cluster and can be huge. Reading all its keys for every removed
+     * subscription exhausted the heap when many subscriptions were removed at once.
+     */
+    @Test
+    public void removeDoesNotReadAllMessageChecksums() throws JAXBException {
+        DataStorageService storageMock = mock(DataStorageService.class);
+        HashMap<String, Long> heartbeats = new HashMap<>();
+        heartbeats.put("1", 1L);
+        Map<MessageIdentifierKey, String> checksums = new HashMap<>() {
+            @Override
+            public Set<MessageIdentifierKey> keySet() {
+                throw new AssertionError("Read all keys in the checksum map");
+            }
+
+            @Override
+            public Set<Map.Entry<MessageIdentifierKey, String>> entrySet() {
+                throw new AssertionError("Read all entries in the checksum map");
+            }
+        };
+        SubscriptionManager subscriptionManager = new SubscriptionManager(storageMock, new SiriMarshaller(),
+                new MetricsService(), heartbeats, checksums, mock(QuayAndStopPlaceMappingService.class));
+
+        subscriptionManager.remove("1");
+
+        verify(storageMock).removeSubscription("1");
+        assertFalse(heartbeats.containsKey("1"));
     }
 }
