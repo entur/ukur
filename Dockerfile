@@ -10,4 +10,5 @@ COPY --from=builder /home/nonroot/extracted/spring-boot-loader/ ./
 COPY --from=builder /home/nonroot/extracted/snapshot-dependencies/ ./
 COPY --from=builder /home/nonroot/extracted/application/ ./
 EXPOSE 8080
-ENTRYPOINT [ "/usr/bin/java", "-jar", "application.jar" ]
+# Flags that Hazelcast needs. Memory and GC flags are in JDK_JAVA_OPTIONS in the chart.
+ENTRYPOINT [ "/usr/bin/java", "--add-modules=java.se", "--add-exports=java.base/jdk.internal.ref=ALL-UNNAMED", "--add-opens=java.base/java.lang=ALL-UNNAMED", "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED", "--add-opens=java.management/sun.management=ALL-UNNAMED", "--add-opens=jdk.management/com.sun.management.internal=ALL-UNNAMED", "-jar", "application.jar" ]
